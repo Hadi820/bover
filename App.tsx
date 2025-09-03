@@ -269,7 +269,7 @@ const App: React.FC = () => {
   const [teamProjectPayments, setTeamProjectPayments, teamProjectPaymentsLoading] = useSupabaseData<TeamProjectPayment>(() => SupabaseService.getTeamProjectPayments(), JSON.parse(JSON.stringify(MOCK_DATA.teamProjectPayments)));
   const [teamPaymentRecords, setTeamPaymentRecords, teamPaymentRecordsLoading] = useSupabaseData<TeamPaymentRecord>(() => SupabaseService.getTeamPaymentRecords(), JSON.parse(JSON.stringify(MOCK_DATA.teamPaymentRecords)));
   const [pockets, setPockets, pocketsLoading] = useSupabaseData<FinancialPocket>(() => SupabaseService.getFinancialPockets(), JSON.parse(JSON.stringify(MOCK_DATA.pockets)));
-  const [profile, setProfile, profileLoading] = useSupabaseItem<Profile>(() => SupabaseService.getProfile('default'), JSON.parse(JSON.stringify(MOCK_DATA.profile)));
+  const [profile, setProfile, profileLoading] = useSupabaseItem<Profile>(() => SupabaseService.getProfile('550e8400-e29b-41d4-a716-446655440010'), JSON.parse(JSON.stringify(MOCK_DATA.profile)));
   const [leads, setLeads, leadsLoading] = useSupabaseData<Lead>(() => SupabaseService.getLeads(), JSON.parse(JSON.stringify(MOCK_DATA.leads)));
   const [rewardLedgerEntries, setRewardLedgerEntries, rewardLedgerEntriesLoading] = useSupabaseData<RewardLedgerEntry>(() => SupabaseService.getRewardLedgerEntries(), JSON.parse(JSON.stringify(MOCK_DATA.rewardLedgerEntries)));
   const [cards, setCards, cardsLoading] = useSupabaseData<Card>(() => SupabaseService.getCards(), JSON.parse(JSON.stringify(MOCK_DATA.cards)));

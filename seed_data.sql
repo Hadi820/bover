@@ -59,9 +59,9 @@ INSERT INTO financial_pockets (id, name, description, icon, type, amount, goal_a
 ('a50e8400-e29b-41d4-a716-446655440002', 'Equipment Upgrade', 'Tabungan untuk upgrade peralatan', 'piggy-bank', 'Nabung & Bayar', 3000000, 15000000, '950e8400-e29b-41d4-a716-446655440001'),
 ('a50e8400-e29b-41d4-a716-446655440003', 'Freelancer Rewards', 'Pool hadiah untuk freelancer terbaik', 'star', 'Tabungan Hadiah Freelancer', 1000000, 5000000, '950e8400-e29b-41d4-a716-446655440002');
 
--- Update the replit.md to reflect the current setup
+-- Create the default profile for the application
 INSERT INTO profiles (id, admin_user_id, full_name, email, phone, company_name, website, address, bank_account, authorized_signer, bio, income_categories, expense_categories, project_types, event_types, asset_categories, sop_categories, package_categories, project_status_config, notification_settings, security_settings, briefing_template, brand_color, public_page_config) VALUES
-('default', '550e8400-e29b-41d4-a716-446655440001', 'Vena Pictures Studio', 'info@venapictures.com', '+62-812-3456-7890', 'Vena Pictures', 'https://venapictures.com', 'Jakarta, Indonesia', '1234567890 - Bank BCA', 'Vena Pictures', 'Professional photography and videography studio specializing in weddings and events.',
+('550e8400-e29b-41d4-a716-446655440010', '550e8400-e29b-41d4-a716-446655440001', 'Vena Pictures Studio', 'info@venapictures.com', '+62-812-3456-7890', 'Vena Pictures', 'https://venapictures.com', 'Jakarta, Indonesia', '1234567890 - Bank BCA', 'Vena Pictures', 'Professional photography and videography studio specializing in weddings and events.',
 ARRAY['Pembayaran Klien', 'Jasa Fotografi', 'Jasa Videografi', 'Penjualan Produk', 'Bonus'],
 ARRAY['Operasional', 'Peralatan', 'Marketing', 'Transport', 'Akomodasi', 'Printing', 'Gaji Freelancer'],
 ARRAY['Wedding', 'Prewedding', 'Engagement', 'Birthday', 'Corporate Event', 'Product Photography'],
