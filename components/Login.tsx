@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { User } from '../types';
 import { GoogleIcon } from '../constants';
+import { SupabaseService } from '../lib/supabaseService';
 
 const UserIcon = (props: React.SVGProps<SVGSVGElement>) => (
     <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -29,36 +30,43 @@ const EyeOffIcon = (props: React.SVGProps<SVGSVGElement>) => (
 
 interface LoginProps {
     onLoginSuccess: (user: User) => void;
-    users: User[];
 }
 
-const Login: React.FC<LoginProps> = ({ onLoginSuccess, users }) => {
+const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [isPasswordVisible, setIsPasswordVisible] = useState(false);
     const [error, setError] = useState('');
     const [isLoading, setIsLoading] = useState(false);
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
         setIsLoading(true);
 
-        // Simulate API call
-        setTimeout(() => {
-            const user = users.find(u => u.email === email && u.password === password);
-            if (user) {
-                if (user.isApproved === false) {
+        try {
+            const result = await SupabaseService.signIn(email, password);
+            
+            if (result.user) {
+                if (result.user.isApproved === false) {
                     setError('Akun Anda sedang menunggu persetujuan admin. Silakan hubungi admin untuk aktivasi.');
                     setIsLoading(false);
                     return;
                 }
-                onLoginSuccess(user);
+                onLoginSuccess(result.user);
             } else {
-                setError('Username atau kata sandi salah.');
+                setError('Gagal mengambil data pengguna.');
             }
-            setIsLoading(false);
-        }, 1000);
+        } catch (error: any) {
+            console.error('Login error:', error);
+            if (error.message.includes('Invalid login credentials')) {
+                setError('Email atau kata sandi salah.');
+            } else {
+                setError('Terjadi kesalahan saat login. Silakan coba lagi.');
+            }
+        }
+        
+        setIsLoading(false);
     };
 
     return (

@@ -3,11 +3,85 @@ import type {
   User, Client, Project, Package, AddOn, TeamMember, Transaction, 
   FinancialPocket, Card, Lead, TeamProjectPayment, TeamPaymentRecord,
   RewardLedgerEntry, Asset, Contract, ClientFeedback, Notification,
-  SocialMediaPost, PromoCode, SOP, Profile
+  SocialMediaPost, PromoCode, SOP, Profile, ViewType
 } from '../types'
+import type { AuthError, Session, User as SupabaseUser } from '@supabase/supabase-js'
 
-// Generic CRUD operations
+// Authentication and CRUD operations
 class SupabaseService {
+  // Authentication methods
+  static async signUp(email: string, password: string, userData: { fullName: string }) {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          full_name: userData.fullName,
+          role: 'Member',
+          is_approved: false
+        }
+      }
+    })
+    
+    if (error) throw error
+    
+    // Create user record in our users table
+    if (data.user) {
+      await this.createUser({
+        id: data.user.id,
+        fullName: userData.fullName,
+        email: email,
+        password: '', // Don't store password in our table
+        role: 'Member',
+        permissions: [ViewType.DASHBOARD, ViewType.CLIENTS, ViewType.PROJECTS, ViewType.CALENDAR],
+        isApproved: false
+      })
+    }
+    
+    return data
+  }
+
+  static async signIn(email: string, password: string) {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password
+    })
+    
+    if (error) throw error
+    
+    // Get user data from our users table
+    if (data.user) {
+      const users = await this.getUsers()
+      const userData = users.find(u => u.id === data.user.id)
+      return { session: data.session, user: userData }
+    }
+    
+    return data
+  }
+
+  static async signOut() {
+    const { error } = await supabase.auth.signOut()
+    if (error) throw error
+  }
+
+  static async getCurrentSession() {
+    const { data: { session }, error } = await supabase.auth.getSession()
+    if (error) throw error
+    return session
+  }
+
+  static async getCurrentUser() {
+    const session = await this.getCurrentSession()
+    if (session?.user) {
+      const users = await this.getUsers()
+      return users.find(u => u.id === session.user.id) || null
+    }
+    return null
+  }
+
+  static onAuthStateChange(callback: (event: string, session: Session | null) => void) {
+    return supabase.auth.onAuthStateChange(callback)
+  }
   // Users
   static async getUsers(): Promise<User[]> {
     const { data, error } = await supabase.from('users').select('*')

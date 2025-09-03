@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { ViewType, Client, Project, TeamMember, Transaction, Package, AddOn, TeamProjectPayment, Profile, FinancialPocket, TeamPaymentRecord, Lead, RewardLedgerEntry, User, Card, Asset, ClientFeedback, Contract, RevisionStatus, NavigationAction, Notification, SocialMediaPost, PromoCode, SOP, CardType, PocketType, VendorData } from './types';
 import { MOCK_USERS, DEFAULT_USER_PROFILE, MOCK_DATA, HomeIcon, FolderKanbanIcon, UsersIcon, DollarSignIcon, PlusIcon, lightenColor, darkenColor, hexToHsl } from './constants';
-import SupabaseService from './lib/supabaseService';
+import { SupabaseService } from './lib/supabaseService';
 import Sidebar from './components/Sidebar';
 import Dashboard from './components/Dashboard';
 import { Leads } from './components/Leads';
@@ -250,8 +250,42 @@ const BottomNavBar: React.FC<{ activeView: ViewType; handleNavigation: (view: Vi
 };
 
 const App: React.FC = () => {
-  const [isAuthenticated, setIsAuthenticated] = usePersistentState<boolean>('vena-isAuthenticated', false);
-  const [currentUser, setCurrentUser] = usePersistentState<User | null>('vena-currentUser', null);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  // Initialize Supabase auth state
+  useEffect(() => {
+    const initAuth = async () => {
+      try {
+        const session = await SupabaseService.getCurrentSession();
+        if (session) {
+          const user = await SupabaseService.getCurrentUser();
+          setCurrentUser(user);
+          setIsAuthenticated(!!user);
+        }
+      } catch (error) {
+        console.error('Auth initialization error:', error);
+      }
+      setAuthLoading(false);
+    };
+
+    initAuth();
+
+    // Listen for auth changes
+    const { data: { subscription } } = SupabaseService.onAuthStateChange(async (event, session) => {
+      if (session) {
+        const user = await SupabaseService.getCurrentUser();
+        setCurrentUser(user);
+        setIsAuthenticated(!!user);
+      } else {
+        setCurrentUser(null);
+        setIsAuthenticated(false);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
   const [activeView, setActiveView] = useState<ViewType>(ViewType.HOMEPAGE);
   const [notification, setNotification] = useState<string>('');
   const [initialAction, setInitialAction] = useState<NavigationAction | null>(null);
@@ -407,10 +441,17 @@ const App: React.FC = () => {
     window.location.hash = '#/dashboard';
   };
   
-  const handleLogout = () => {
-    setIsAuthenticated(false);
-    setCurrentUser(null);
-    window.location.hash = '#/home';
+  const handleLogout = async () => {
+    try {
+      await SupabaseService.signOut();
+      setIsAuthenticated(false);
+      setCurrentUser(null);
+      window.location.hash = '#/home';
+      setNotification('Anda telah keluar dari sistem.');
+      setTimeout(() => setNotification(''), 3000);
+    } catch (error) {
+      console.error('Logout error:', error);
+    }
   };
 
   const handleMarkAsRead = (notificationId: string) => {
@@ -625,8 +666,8 @@ const App: React.FC = () => {
   
   // --- ROUTING LOGIC ---
   if (route.startsWith('#/home') || route === '#/') return <Homepage />;
-  if (route.startsWith('#/login')) return <Login onLoginSuccess={handleLoginSuccess} users={users} />;
-  if (route.startsWith('#/signup')) return <Signup users={users} setUsers={setUsers} />;
+  if (route.startsWith('#/login')) return <Login onLoginSuccess={handleLoginSuccess} />;
+  if (route.startsWith('#/signup')) return <Signup />;
   
   if (route.startsWith('#/public-packages')) {
     return <PublicPackages
@@ -667,7 +708,7 @@ const App: React.FC = () => {
      return <FreelancerPortal accessId={accessId} teamMembers={teamMembers} projects={projects} teamProjectPayments={teamProjectPayments} teamPaymentRecords={teamPaymentRecords} rewardLedgerEntries={rewardLedgerEntries} showNotification={showNotification} onUpdateRevision={(pId, rId, data) => setProjects(prev => prev.map(p => p.id === pId ? {...p, revisions: p.revisions?.map(r => r.id === rId ? {...r, ...data, completedDate: new Date().toISOString()} : r)} : p))} sops={sops} userProfile={profile} addNotification={addNotification} />;
   }
 
-  if (!isAuthenticated) return <Login onLoginSuccess={handleLoginSuccess} users={users} />;
+  if (!isAuthenticated && !authLoading) return <Login onLoginSuccess={handleLoginSuccess} />;
 
   return (
     <div className="

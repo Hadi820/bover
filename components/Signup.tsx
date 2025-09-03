@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { User, ViewType } from '../types';
+import { SupabaseService } from '../lib/supabaseService';
 
 const UserIcon = (props: React.SVGProps<SVGSVGElement>) => (
     <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -22,11 +23,10 @@ const LockIconSvg = (props: React.SVGProps<SVGSVGElement>) => (
 );
 
 interface SignupProps {
-    users: User[];
-    setUsers: React.Dispatch<React.SetStateAction<User[]>>;
+    onSignupSuccess?: () => void;
 }
 
-const Signup: React.FC<SignupProps> = ({ users, setUsers }) => {
+const Signup: React.FC<SignupProps> = ({ onSignupSuccess }) => {
     const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -44,29 +44,28 @@ const Signup: React.FC<SignupProps> = ({ users, setUsers }) => {
             return;
         }
 
-        if (users.some(u => u.email === email)) {
-            setError('Email sudah terdaftar.');
-            return;
-        }
+        // Email uniqueness will be handled by Supabase Auth
 
         setIsLoading(true);
 
-        // Simulate API call
-        setTimeout(() => {
-            const newUser: User = {
-                id: crypto.randomUUID(),
-                fullName,
-                email,
-                password,
-                role: 'Member',
-                permissions: [ViewType.CLIENTS, ViewType.PROJECTS, ViewType.CALENDAR], // Default permissions for new signups
-                isApproved: false, // New users are not approved by default
-            };
-
-            setUsers(prev => [...prev, newUser]);
+        try {
+            await SupabaseService.signUp(email, password, { fullName });
             setIsLoading(false);
             setIsSubmitted(true);
-        }, 1000);
+            if (onSignupSuccess) {
+                onSignupSuccess();
+            }
+        } catch (error: any) {
+            console.error('Signup error:', error);
+            setIsLoading(false);
+            if (error.message.includes('User already registered')) {
+                setError('Email sudah terdaftar.');
+            } else if (error.message.includes('Password should be at least 6 characters')) {
+                setError('Kata sandi harus minimal 6 karakter.');
+            } else {
+                setError('Terjadi kesalahan saat mendaftar. Silakan coba lagi.');
+            }
+        }
     };
     
     if (isSubmitted) {
