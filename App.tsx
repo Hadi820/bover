@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { ViewType, Client, Project, TeamMember, Transaction, Package, AddOn, TeamProjectPayment, Profile, FinancialPocket, TeamPaymentRecord, Lead, RewardLedgerEntry, User, Card, Asset, ClientFeedback, Contract, RevisionStatus, NavigationAction, Notification, SocialMediaPost, PromoCode, SOP, CardType, PocketType, VendorData } from './types';
 import { MOCK_USERS, DEFAULT_USER_PROFILE, MOCK_DATA, HomeIcon, FolderKanbanIcon, UsersIcon, DollarSignIcon, PlusIcon, lightenColor, darkenColor, hexToHsl } from './constants';
+import SupabaseService from './lib/supabaseService';
 import Sidebar from './components/Sidebar';
 import Dashboard from './components/Dashboard';
 import { Leads } from './components/Leads';
@@ -34,6 +35,57 @@ import PromoCodes from './components/PromoCodes';
 import SOPManagement from './components/SOP';
 import Homepage from './components/Homepage';
 
+// Hook for loading data from Supabase with local state management
+const useSupabaseData = <T,>(fetcher: () => Promise<T[]>, defaultValue: T[]): [T[], React.Dispatch<React.SetStateAction<T[]>>, boolean] => {
+    const [data, setData] = useState<T[]>(defaultValue);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const loadData = async () => {
+            try {
+                setLoading(true);
+                const result = await fetcher();
+                setData(result);
+            } catch (error) {
+                console.error('Error loading data from Supabase:', error);
+                setData(defaultValue);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        loadData();
+    }, []);
+
+    return [data, setData, loading];
+};
+
+// Hook for single item from Supabase
+const useSupabaseItem = <T,>(fetcher: () => Promise<T | null>, defaultValue: T): [T, React.Dispatch<React.SetStateAction<T>>, boolean] => {
+    const [data, setData] = useState<T>(defaultValue);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const loadData = async () => {
+            try {
+                setLoading(true);
+                const result = await fetcher();
+                setData(result || defaultValue);
+            } catch (error) {
+                console.error('Error loading item from Supabase:', error);
+                setData(defaultValue);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        loadData();
+    }, []);
+
+    return [data, setData, loading];
+};
+
+// Keep simple local state for authentication (can be moved to Supabase auth later)
 const usePersistentState = <T,>(key: string, defaultValue: T): [T, React.Dispatch<React.SetStateAction<T>>] => {
     const [state, setState] = useState<T>(() => {
         try {
@@ -207,30 +259,37 @@ const App: React.FC = () => {
   const [route, setRoute] = useState(window.location.hash || '#/home');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
-  // --- State Initialization with Persistence ---
-  const [users, setUsers] = usePersistentState<User[]>('vena-users', JSON.parse(JSON.stringify(MOCK_USERS)));
+  // --- State Initialization with Supabase ---
+  const [users, setUsers, usersLoading] = useSupabaseData<User>(() => SupabaseService.getUsers(), JSON.parse(JSON.stringify(MOCK_USERS)));
   
-  const [clients, setClients] = usePersistentState<Client[]>('vena-clients', JSON.parse(JSON.stringify(MOCK_DATA.clients)));
-  const [projects, setProjects] = usePersistentState<Project[]>('vena-projects', JSON.parse(JSON.stringify(MOCK_DATA.projects)));
-  const [teamMembers, setTeamMembers] = usePersistentState<TeamMember[]>('vena-teamMembers', JSON.parse(JSON.stringify(MOCK_DATA.teamMembers)));
-  const [transactions, setTransactions] = usePersistentState<Transaction[]>('vena-transactions', JSON.parse(JSON.stringify(MOCK_DATA.transactions)));
-  const [teamProjectPayments, setTeamProjectPayments] = usePersistentState<TeamProjectPayment[]>('vena-teamProjectPayments', JSON.parse(JSON.stringify(MOCK_DATA.teamProjectPayments)));
-  const [teamPaymentRecords, setTeamPaymentRecords] = usePersistentState<TeamPaymentRecord[]>('vena-teamPaymentRecords', JSON.parse(JSON.stringify(MOCK_DATA.teamPaymentRecords)));
-  const [pockets, setPockets] = usePersistentState<FinancialPocket[]>('vena-pockets', JSON.parse(JSON.stringify(MOCK_DATA.pockets)));
-  const [profile, setProfile] = usePersistentState<Profile>('vena-profile', JSON.parse(JSON.stringify(MOCK_DATA.profile)));
-  const [leads, setLeads] = usePersistentState<Lead[]>('vena-leads', JSON.parse(JSON.stringify(MOCK_DATA.leads)));
-  const [rewardLedgerEntries, setRewardLedgerEntries] = usePersistentState<RewardLedgerEntry[]>('vena-rewardLedgerEntries', JSON.parse(JSON.stringify(MOCK_DATA.rewardLedgerEntries)));
-  const [cards, setCards] = usePersistentState<Card[]>('vena-cards', JSON.parse(JSON.stringify(MOCK_DATA.cards)));
-  const [assets, setAssets] = usePersistentState<Asset[]>('vena-assets', JSON.parse(JSON.stringify(MOCK_DATA.assets)));
-  const [contracts, setContracts] = usePersistentState<Contract[]>('vena-contracts', JSON.parse(JSON.stringify(MOCK_DATA.contracts)));
-  const [clientFeedback, setClientFeedback] = usePersistentState<ClientFeedback[]>('vena-clientFeedback', JSON.parse(JSON.stringify(MOCK_DATA.clientFeedback)));
-  const [notifications, setNotifications] = usePersistentState<Notification[]>('vena-notifications', JSON.parse(JSON.stringify(MOCK_DATA.notifications)));
-  const [socialMediaPosts, setSocialMediaPosts] = usePersistentState<SocialMediaPost[]>('vena-socialMediaPosts', JSON.parse(JSON.stringify(MOCK_DATA.socialMediaPosts)));
-  const [promoCodes, setPromoCodes] = usePersistentState<PromoCode[]>('vena-promoCodes', JSON.parse(JSON.stringify(MOCK_DATA.promoCodes)));
-  const [sops, setSops] = usePersistentState<SOP[]>('vena-sops', JSON.parse(JSON.stringify(MOCK_DATA.sops)));
-  const [packages, setPackages] = usePersistentState<Package[]>('vena-packages', JSON.parse(JSON.stringify(MOCK_DATA.packages)));
-  const [addOns, setAddOns] = usePersistentState<AddOn[]>('vena-addOns', JSON.parse(JSON.stringify(MOCK_DATA.addOns)));
+  const [clients, setClients, clientsLoading] = useSupabaseData<Client>(() => SupabaseService.getClients(), JSON.parse(JSON.stringify(MOCK_DATA.clients)));
+  const [projects, setProjects, projectsLoading] = useSupabaseData<Project>(() => SupabaseService.getProjects(), JSON.parse(JSON.stringify(MOCK_DATA.projects)));
+  const [teamMembers, setTeamMembers, teamMembersLoading] = useSupabaseData<TeamMember>(() => SupabaseService.getTeamMembers(), JSON.parse(JSON.stringify(MOCK_DATA.teamMembers)));
+  const [transactions, setTransactions, transactionsLoading] = useSupabaseData<Transaction>(() => SupabaseService.getTransactions(), JSON.parse(JSON.stringify(MOCK_DATA.transactions)));
+  const [teamProjectPayments, setTeamProjectPayments, teamProjectPaymentsLoading] = useSupabaseData<TeamProjectPayment>(() => SupabaseService.getTeamProjectPayments(), JSON.parse(JSON.stringify(MOCK_DATA.teamProjectPayments)));
+  const [teamPaymentRecords, setTeamPaymentRecords, teamPaymentRecordsLoading] = useSupabaseData<TeamPaymentRecord>(() => SupabaseService.getTeamPaymentRecords(), JSON.parse(JSON.stringify(MOCK_DATA.teamPaymentRecords)));
+  const [pockets, setPockets, pocketsLoading] = useSupabaseData<FinancialPocket>(() => SupabaseService.getFinancialPockets(), JSON.parse(JSON.stringify(MOCK_DATA.pockets)));
+  const [profile, setProfile, profileLoading] = useSupabaseItem<Profile>(() => SupabaseService.getProfile('default'), JSON.parse(JSON.stringify(MOCK_DATA.profile)));
+  const [leads, setLeads, leadsLoading] = useSupabaseData<Lead>(() => SupabaseService.getLeads(), JSON.parse(JSON.stringify(MOCK_DATA.leads)));
+  const [rewardLedgerEntries, setRewardLedgerEntries, rewardLedgerEntriesLoading] = useSupabaseData<RewardLedgerEntry>(() => SupabaseService.getRewardLedgerEntries(), JSON.parse(JSON.stringify(MOCK_DATA.rewardLedgerEntries)));
+  const [cards, setCards, cardsLoading] = useSupabaseData<Card>(() => SupabaseService.getCards(), JSON.parse(JSON.stringify(MOCK_DATA.cards)));
+  const [assets, setAssets, assetsLoading] = useSupabaseData<Asset>(() => SupabaseService.getAssets(), JSON.parse(JSON.stringify(MOCK_DATA.assets)));
+  const [contracts, setContracts, contractsLoading] = useSupabaseData<Contract>(() => SupabaseService.getContracts(), JSON.parse(JSON.stringify(MOCK_DATA.contracts)));
+  const [clientFeedback, setClientFeedback, clientFeedbackLoading] = useSupabaseData<ClientFeedback>(() => SupabaseService.getClientFeedback(), JSON.parse(JSON.stringify(MOCK_DATA.clientFeedback)));
+  const [notifications, setNotifications, notificationsLoading] = useSupabaseData<Notification>(() => SupabaseService.getNotifications(), JSON.parse(JSON.stringify(MOCK_DATA.notifications)));
+  const [socialMediaPosts, setSocialMediaPosts, socialMediaPostsLoading] = useSupabaseData<SocialMediaPost>(() => SupabaseService.getSocialMediaPosts(), JSON.parse(JSON.stringify(MOCK_DATA.socialMediaPosts)));
+  const [promoCodes, setPromoCodes, promoCodesLoading] = useSupabaseData<PromoCode>(() => SupabaseService.getPromoCodes(), JSON.parse(JSON.stringify(MOCK_DATA.promoCodes)));
+  const [sops, setSops, sopsLoading] = useSupabaseData<SOP>(() => SupabaseService.getSOPs(), JSON.parse(JSON.stringify(MOCK_DATA.sops)));
+  const [packages, setPackages, packagesLoading] = useSupabaseData<Package>(() => SupabaseService.getPackages(), JSON.parse(JSON.stringify(MOCK_DATA.packages)));
+  const [addOns, setAddOns, addOnsLoading] = useSupabaseData<AddOn>(() => SupabaseService.getAddOns(), JSON.parse(JSON.stringify(MOCK_DATA.addOns)));
 
+  // Check if any data is still loading
+  const isLoading = usersLoading || clientsLoading || projectsLoading || teamMembersLoading || 
+                   transactionsLoading || teamProjectPaymentsLoading || teamPaymentRecordsLoading || 
+                   pocketsLoading || profileLoading || leadsLoading || rewardLedgerEntriesLoading || 
+                   cardsLoading || assetsLoading || contractsLoading || clientFeedbackLoading || 
+                   notificationsLoading || socialMediaPostsLoading || promoCodesLoading || 
+                   sopsLoading || packagesLoading || addOnsLoading;
 
     // --- [NEW] MOCK EMAIL SERVICE ---
     const sendEmailNotification = (recipientEmail: string, notification: Notification) => {
@@ -245,8 +304,8 @@ const App: React.FC = () => {
         `);
     };
 
-    // --- [NEW] CENTRALIZED NOTIFICATION HANDLER ---
-    const addNotification = (newNotificationData: Omit<Notification, 'id' | 'timestamp' | 'isRead'>) => {
+    // --- [NEW] CENTRALIZED NOTIFICATION HANDLER with Supabase ---
+    const addNotification = async (newNotificationData: Omit<Notification, 'id' | 'timestamp' | 'isRead'>) => {
         const newNotification: Notification = {
             id: crypto.randomUUID(),
             timestamp: new Date().toISOString(),
@@ -254,12 +313,20 @@ const App: React.FC = () => {
             ...newNotificationData
         };
 
-        setNotifications(prev => [newNotification, ...prev]);
+        try {
+            // Save to Supabase
+            const savedNotification = await SupabaseService.createNotification(newNotification);
+            setNotifications(prev => [savedNotification, ...prev]);
 
-        if (profile.email) {
-            sendEmailNotification(profile.email, newNotification);
-        } else {
-            console.warn('[SIMULASI EMAIL] Gagal: Alamat email vendor tidak diatur di Pengaturan Profil.');
+            if (profile.email) {
+                sendEmailNotification(profile.email, savedNotification);
+            } else {
+                console.warn('[SIMULASI EMAIL] Gagal: Alamat email vendor tidak diatur di Pengaturan Profil.');
+            }
+        } catch (error) {
+            console.error('Error saving notification to Supabase:', error);
+            // Fallback to local state if Supabase fails
+            setNotifications(prev => [newNotification, ...prev]);
         }
     };
 
@@ -643,7 +710,16 @@ const App: React.FC = () => {
             paddingBottom: 'calc(5rem + var(--safe-area-inset-bottom, 0px))'
         }}>
             <div className="animate-fade-in">
-                {renderView()}
+                {isLoading ? (
+                    <div className="flex items-center justify-center h-64">
+                        <div className="text-center">
+                            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-brand-accent mx-auto mb-4"></div>
+                            <p className="text-brand-text-secondary">Loading data from database...</p>
+                        </div>
+                    </div>
+                ) : (
+                    renderView()
+                )}
             </div>
         </main>
       </div>
