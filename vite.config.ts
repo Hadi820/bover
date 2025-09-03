@@ -9,7 +9,8 @@ export default defineConfig(({ mode }) => {
         port: 5000,
         hmr: {
           clientPort: 5000
-        }
+        },
+        allowedHosts: true
       },
       define: {
         'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
